@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RoomFit — try furniture in your room before you buy</title>
+<meta name="description" content="Right-click a furniture photo on any shop page and preview it inside a photo of your own room, generated with Pollinations image editing." />
+<link rel="icon" href="icons/icon128.png" />
+<script src="https://unpkg.com/@pollinations/ui@0.1.0-alpha.20/dist/connect.js"></script>
+<style>
+  :root{
+    --bg:#17111f; --panel:#221a30; --panel2:#2b2140; --ink:#f3efff; --muted:#b9a8d9;
+    --accent:#8b5cf6; --accent2:#c4b5fd; --ok:#34d399; --warn:#fbbf24; --line:#3b2d57;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  header{padding:20px 20px 6px;max-width:1100px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:1.9rem}
+  h1 .room{color:var(--accent2)}
+  .sub{color:var(--muted);margin:0 0 14px;max-width:62ch}
+  polli-connect{display:block;margin:10px 0 4px}
+  main{max-width:1100px;margin:0 auto;padding:8px 20px 40px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:860px){main{grid-template-columns:1fr}}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  h2{margin:0 0 4px;font-size:1.15rem}
+  .hint{color:var(--muted);font-size:.92rem;margin:0 0 12px}
+  .drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted);background:var(--panel2);cursor:pointer}
+  .drop:hover,.drop:focus-visible{border-color:var(--accent2);color:var(--ink);outline:none}
+  .drop img{max-width:100%;max-height:300px;border-radius:10px;display:block;margin:0 auto}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px}
+  label{font-size:.9rem;color:var(--muted);display:block}
+  select,input[type="text"],input[type="url"]{width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#17111f;color:var(--ink);font-size:1rem}
+  .grow{flex:1 1 220px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:12px 20px;font-size:1rem;font-weight:650;cursor:pointer}
+  button:hover{background:#7c4dff}
+  button:disabled{opacity:.55;cursor:wait}
+  button.secondary{background:transparent;border:1px solid var(--accent2);color:var(--accent2)}
+  .preview{width:100%;border-radius:12px;display:block;background:#0f0b16}
+  .compare-wrap{position:relative}
+  .slider{width:100%;margin-top:10px}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;border:1px solid var(--line);color:var(--muted)}
+  .badge.warn{color:var(--warn);border-color:var(--warn)}
+  .badge.ok{color:var(--ok);border-color:var(--ok)}
+  #status{margin-top:12px;font-size:.95rem}
+  #status.error{color:#fca5a5}
+  #status.ok{color:var(--ok)}
+  .note{font-size:.9rem;color:var(--muted)}
+  .steps{margin:0;padding-left:20px;color:var(--muted)}
+  .steps li{margin:4px 0}
+  footer{max-width:1100px;margin:0 auto;padding:0 20px 28px;color:var(--muted);font-size:.9rem}
+  a{color:var(--accent2)}
+  .hidden{display:none!important}
+  .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .thumbs img{width:72px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+  .thumbs img:hover{border-color:var(--accent2)}
+  kbd{background:#17111f;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:.85em}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛋️ <span class="room">RoomFit</span> — try furniture in your room</h1>
+  <p class="sub">Found a sofa, lamp or rug you love? See it <em>in your room</em> before you buy. Add a photo of your space and the shop photo, and Pollinations image editing places the piece in your room — matched light, perspective and scale. It's a visualisation to help you decide, not a sizing guarantee.</p>
+  <polli-connect budget="5" expiry="7"></polli-connect>
+  <p class="note">Sign-in is Pollinations Pay: try-ins are paid from your own balance (quest credit covers the default experience). Your photos are sent to the image model for that one preview and are not kept by this page.</p>
+</header>
+
+<main>
+  <section aria-labelledby="setup-h">
+    <h2 id="setup-h">1 · Your room &amp; the piece</h2>
+    <p class="hint">Drop a photo of your room (or an empty corner) and a photo of the furniture. You can also paste or type image URLs — for example a link handed over by the extension from a shop tab.</p>
+
+    <div class="drop" id="drop-room" tabindex="0" role="button" aria-label="Add a photo of your room">
+      <span id="drop-room-label">📷 Drop your room photo here, or click to choose<br><small>JPG, PNG or WebP · under 10 MB</small></span>
+      <img id="room-img" class="hidden" alt="Your room photo" />
+    </div>
+    <input type="file" id="room-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+
+    <div class="drop" id="drop-item" tabindex="0" role="button" aria-label="Add a photo of the furniture" style="margin-top:12px">
+      <span id="drop-item-label">🪑 Drop the furniture photo here, or click to choose<br><small>JPG, PNG or WebP · under 10 MB</small></span>
+      <img id="item-img" class="hidden" alt="Furniture photo" />
+    </div>
+    <input type="file" id="item-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+
+    <div class="row">
+      <div class="grow">
+        <label for="item-url">…or furniture image URL</label>
+        <input type="url" id="item-url" placeholder="https://shop.example/sofa.jpg" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="grow">
+        <label for="item-name">What is it? <span class="badge">optional — guessed from the page title</span></label>
+        <input type="text" id="item-name" placeholder="e.g. three-seater linen sofa, oak floor lamp…" />
+      </div>
+    </div>
+    <div class="row">
+      <div class="grow">
+        <label for="placement">Where should it go?</label>
+        <select id="placement">
+          <option value="against the main wall, facing the camera">Against the main wall, facing the camera</option>
+          <option value="in the empty corner on the right">In the empty corner on the right</option>
+          <option value="in the empty corner on the left">In the empty corner on the left</option>
+          <option value="centred in the room as the focal piece">Centred in the room as the focal piece</option>
+          <option value="where it naturally fits in the space">Where it naturally fits in the space</option>
+        </select>
+      </div>
+      <div class="grow">
+        <label for="style">Style</label>
+        <select id="style">
+          <option value="photorealistic interior photography, natural daylight">Photorealistic (default)</option>
+          <option value="warm evening lamplight, cosy interior photography">Warm evening light</option>
+          <option value="bright airy daytime interior photography">Bright &amp; airy</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <button id="go">Preview it in my room</button>
+      <button id="again" class="secondary hidden">Another variation</button>
+    </div>
+    <div id="status" role="status" aria-live="polite"></div>
+    <p class="note" id="size-note" class="hidden"></p>
+  </section>
+
+  <section aria-labelledby="result-h">
+    <h2 id="result-h">2 · The preview</h2>
+    <p class="hint">Drag the slider to compare before and after. “Another variation” re-rolls the placement with the same photos. <span id="model-badge" class="badge ok">default model — runs on quest credit</span></p>
+    <div class="compare-wrap">
+      <img id="after-img" class="preview hidden" alt="Preview of the furniture in your room" />
+      <img id="before-img" class="preview hidden" alt="Your room photo" />
+    </div>
+    <input type="range" id="compare" class="slider hidden" min="0" max="100" value="100" aria-label="Reveal original room photo" />
+    <p class="hint" id="empty-note">Your preview will appear here. Nothing leaves this page until you press “Preview it in my room”.</p>
+    <div class="thumbs" id="thumbs" aria-label="Earlier previews"></div>
+    <p class="note">Honest limits: image models can stretch proportions, merge colours, or invent details. Check the shop's real dimensions before buying — this is a mood-and-fit visualisation, not a measurement.</p>
+  </section>
+
+  <section aria-labelledby="ext-h">
+    <h2 id="ext-h">3 · From any shop tab (extension)</h2>
+    <p class="hint">Install the RoomFit extension once, then every furniture photo on every shop site gets a “Try this in my room” right-click option that opens this page prefilled.</p>
+    <ol class="steps">
+      <li>Download this repo and open <code>chrome://extensions</code> (or the Edge/Brave equivalent).</li>
+      <li>Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong>, and select the <code>extension/</code> folder.</li>
+      <li>On any product page, right-click the furniture photo → <strong>Try this in my room with RoomFit</strong>.</li>
+      <li>Add your room photo here, press preview — done. (On pages that block right-click menus, press <kbd>Alt</kbd>+<kbd>R</kbd> and the handoff is saved for this page.)</li>
+    </ol>
+    <p class="note">The extension sends only the image URL and page title — no browsing history, no tracking.</p>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h">How it works</h2>
+    <p class="hint">Your room photo is image&nbsp;1, the furniture photo is image&nbsp;2. The prompt asks the model to place the piece from image&nbsp;2 into image&nbsp;1 at a believable size, matching the room's light, perspective and existing furniture — and to keep everything else untouched. The default model is <code>microsoft/mai-image-2.7-flash</code>, which is not paid-only, so the full default experience runs on quest credit. You can switch models below if you have balance for a paid-only one.</p>
+    <label for="model">Image model</label>
+    <select id="model">
+      <option value="microsoft/mai-image-2.7-flash" selected>microsoft/mai-image-2.7-flash (default — quest credit)</option>
+      <option value="microsoft/mai-image-2.7">microsoft/mai-image-2.7</option>
+      <option value="microsoft/mai-image-2.6-flash">microsoft/mai-image-2.6-flash</option>
+    </select>
+    <p class="note" id="model-note">Default models are not paid-only, so this try-in runs on quest credit.</p>
+  </section>
+</main>
+
+<footer>
+  <p>RoomFit — try furniture in your room before you buy. Built on <a href="https://pollinations.ai/?ref=roomfit">Pollinations</a> image editing (quest #23943). Runs entirely in the browser; Pollinations is the only backend. <a href="https://github.com/Marcus-Mok-GH/roomfit">Source on GitHub</a>.</p>
+  <a href="https://pollinations.ai/?ref=badge"><img src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg" alt="Made with pollinations.ai" height="28" /></a>
+</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const DEFAULT_MODEL = "microsoft/mai-image-2.7-flash";
+const MAX_BYTES = 10 * 1024 * 1024;
+const state = { roomFile: null, itemFile: null, itemUrl: "", previews: [] };
+
+const statusEl = $("#status");
+function setStatus(msg, kind = "") {
+  statusEl.textContent = msg;
+  statusEl.className = kind;
+}
+function need(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+// ---------- handoff from the extension / shared link ----------
+(function handoff() {
+  const q = new URLSearchParams(location.search);
+  const item = q.get("item");
+  const title = q.get("title");
+  if (item) {
+    state.itemUrl = item;
+    $("#item-url").value = item;
+    showItemPreview(item);
+  }
+  if (title) {
+    // Strip a trailing " | ShopName" / " – Site" suffix, but keep hyphenated
+    // words like "Three-Seater" intact.
+    const clean = title.replace(/\s*(?:\||–|—)\s*.*$/, "").trim();
+    if (clean && clean.length > 2 && clean.length < 120) $("#item-name").value = clean;
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("roomfit:handoff") || "null");
+    if (saved && saved.item && !state.itemUrl) {
+      state.itemUrl = saved.item;
+      $("#item-url").value = saved.item;
+      showItemPreview(saved.item);
+    }
+  } catch { /* ignore */ }
+})();
+
+function showItemPreview(src) {
+  const img = $("#item-img");
+  img.onerror = () => { img.classList.add("hidden"); $("#drop-item-label").classList.remove("hidden"); };
+  img.onload = () => { img.classList.remove("hidden"); $("#drop-item-label").classList.add("hidden"); };
+  img.src = src;
+  img.classList.remove("hidden");
+}
+
+// ---------- file pickers, drag & drop, paste ----------
+function wireDrop(dropSel, fileSel, onFile, imgSel, labelSel) {
+  const drop = $(dropSel), input = $(fileSel);
+  const open = () => input.click();
+  drop.addEventListener("click", open);
+  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  input.addEventListener("change", () => { if (input.files[0]) onFile(input.files[0]); });
+  for (const ev of ["dragover", "dragenter"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.borderColor = "var(--accent2)"; });
+  for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.style.borderColor = ""; });
+  drop.addEventListener("drop", (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) onFile(f);
+  });
+  return (file) => {
+    const url = URL.createObjectURL(file);
+    const img = $(imgSel);
+    img.src = url;
+    img.classList.remove("hidden");
+    $(labelSel).classList.add("hidden");
+  };
+}
+
+function validateImage(file) {
+  need(file, "Choose an image first.");
+  need(["image/png", "image/jpeg", "image/webp"].includes(file.type), "Please use a PNG, JPEG or WebP image.");
+  need(file.size < MAX_BYTES, "That image is over 10 MB — please use a smaller one.");
+  return file;
+}
+
+const showRoom = wireDrop("#drop-room", "#room-file", (f) => {
+  try { state.roomFile = validateImage(f); showRoom(f); setStatus("Room photo added.", "ok"); }
+  catch (e) { setStatus(e.message, "error"); }
+}, "#room-img", "#drop-room-label");
+
+const showItem = wireDrop("#drop-item", "#item-file", (f) => {
+  try { state.itemFile = validateImage(f); state.itemUrl = ""; $("#item-url").value = ""; showItem(f); setStatus("Furniture photo added.", "ok"); }
+  catch (e) { setStatus(e.message, "error"); }
+}, "#item-img", "#drop-item-label");
+
+$("#item-url").addEventListener("change", (e) => {
+  const v = e.target.value.trim();
+  state.itemUrl = v;
+  if (v) { state.itemFile = null; showItemPreview(v); }
+});
+
+document.addEventListener("paste", (e) => {
+  const item = e.clipboardData && [...e.clipboardData.items].find((i) => i.type.startsWith("image/"));
+  if (!item) return;
+  const f = item.getAsFile();
+  if (!f) return;
+  const target = state.roomFile ? "item" : "room";
+  try {
+    validateImage(f);
+    if (target === "room") { state.roomFile = f; showRoom(f); }
+    else { state.itemFile = f; state.itemUrl = ""; $("#item-url").value = ""; showItem(f); }
+    setStatus("Pasted image added.", "ok");
+  } catch (err) { setStatus(err.message, "error"); }
+});
+
+// ---------- model select note ----------
+$("#model").addEventListener("change", (e) => {
+  const paid = e.target.value !== DEFAULT_MODEL && !e.target.value.includes("mai-image");
+  $("#model-note").textContent = paid
+    ? "This model may be paid-only — it needs balance beyond quest credit."
+    : "Default models are not paid-only, so this try-in runs on quest credit.";
+});
+
+// ---------- preview ----------
+function parseEventStream(text) {
+  const lines = text.split("\n").filter((l) => l.startsWith("data:") && l.includes("{"));
+  if (!lines.length) return null;
+  try { return JSON.parse(lines.at(-1).slice(5)); } catch { return null; }
+}
+
+async function fetchImageBlob(url) {
+  const res = await fetch(url, { mode: "cors" });
+  need(res.ok, `Could not fetch the furniture image (${res.status}). Download it and drop the file instead.`);
+  const blob = await res.blob();
+  need(blob.size < MAX_BYTES, "That furniture image is over 10 MB — download it and use a smaller copy.");
+  need(blob.type.startsWith("image/"), "That URL did not return an image.");
+  return blob;
+}
+
+async function generate() {
+  const go = $("#go"), again = $("#again");
+  try {
+    const connect = document.querySelector("polli-connect");
+    const key = connect && connect.apiKey;
+    need(key, "Connect your Pollinations account at the top of the page first (sign-in is Pollinations Pay — you pay from your own balance).");
+    need(state.roomFile, "Add a photo of your room first.");
+    const urlText = $("#item-url").value.trim();
+    need(state.itemFile || urlText, "Add a photo of the furniture (file, drop, or URL) first.");
+
+    go.disabled = true; again.disabled = true;
+    setStatus("Placing the furniture in your room… this can take a minute.");
+    const itemBlob = state.itemFile || await fetchImageBlob(urlText);
+    const body = new FormData();
+    body.append("image", state.roomFile, "room." + (state.roomFile.type.split("/")[1] || "jpg"));
+    body.append("image", itemBlob, "item." + ((itemBlob.type || "image/jpeg").split("/")[1] || "jpg"));
+    body.append("model", $("#model").value || DEFAULT_MODEL);
+    const name = $("#item-name").value.trim();
+    const what = name ? `the ${name}` : "the furniture piece in the second image";
+    const where = $("#placement").value;
+    const style = $("#style").value;
+    body.append("prompt",
+      `Place ${what} from the second image into the room shown in the first image, ${where}. ` +
+      `Match the room's existing perspective, lighting, shadows and scale so it looks like a real photograph of that exact piece in that exact room. ` +
+      `Keep the room, walls, floor and other furniture unchanged. ${style}. ` +
+      `Do not add people, text or watermarks.`);
+    body.append("response_format", "b64_json");
+
+    const res = await fetch("https://gen.pollinations.ai/v1/images/edits", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, Accept: "application/json, text/event-stream" },
+      body,
+      signal: AbortSignal.timeout(180000),
+    });
+    const text = await res.text();
+    need(res.ok, `Pollinations returned ${res.status}. Check your connection and balance, then try again.`);
+    const json = text.startsWith("data:") || text.includes("\ndata:") ? parseEventStream(text) : JSON.parse(text);
+    const b64 = json && json.data && json.data[0] && json.data[0].b64_json;
+    need(b64, "No preview came back — try again, or pick a clearer room photo.");
+
+    const src = "data:image/png;base64," + b64;
+    const after = $("#after-img");
+    after.src = src;
+    after.classList.remove("hidden");
+    $("#before-img").src = URL.createObjectURL(state.roomFile);
+    $("#before-img").classList.remove("hidden");
+    $("#compare").classList.remove("hidden");
+    $("#compare").value = 100;
+    applyCompare();
+    $("#empty-note").classList.add("hidden");
+    $("#again").classList.remove("hidden");
+
+    state.previews.unshift(src);
+    const thumbs = $("#thumbs");
+    const t = document.createElement("img");
+    t.src = src; t.alt = "Earlier preview";
+    t.title = "Show this preview";
+    t.addEventListener("click", () => { after.src = src; $("#compare").value = 100; applyCompare(); });
+    thumbs.prepend(t);
+
+    setStatus("Preview ready — drag the slider to compare with your room. Use “Another variation” to re-roll the placement.", "ok");
+  } catch (e) {
+    setStatus(e.message || "Something went wrong.", "error");
+  } finally {
+    go.disabled = false; again.disabled = false;
+  }
+}
+
+function applyCompare() {
+  const v = Number($("#compare").value);
+  const after = $("#after-img"), before = $("#before-img");
+  // 100 = full preview, 0 = full original; clip the preview from the right.
+  after.style.clipPath = `inset(0 ${100 - v}% 0 0)`;
+  before.style.clipPath = `inset(0 0 0 ${v}%)`;
+  before.style.position = "absolute";
+  before.style.inset = "0";
+  before.style.width = "100%";
+  before.style.height = "100%";
+  before.style.objectFit = "cover";
+}
+$("#compare").addEventListener("input", applyCompare);
+
+$("#go").addEventListener("click", generate);
+$("#again").addEventListener("click", generate);
+</script>
+</body>
+</html>
